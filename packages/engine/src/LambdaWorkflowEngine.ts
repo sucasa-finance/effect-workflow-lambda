@@ -336,6 +336,12 @@ export const make = (send: Send) =>
 
       scheduleClock: Effect.fnUntraced(function* (_workflow, options) {
         const { clock } = options;
+        // DurableClock.sleep schedules its clock on every replay that reaches it. Once the clock has fired its
+        // deferred is stored and the replay moves straight past the sleep, so sending another RunClock would only
+        // leave a message bouncing through the queue until its wake-up, where it does nothing.
+        if (Option.isSome(yield* storage.getDeferred(options.executionId, clock.deferred.name))) {
+          return;
+        }
         const exit = yield* encodeDeferredExit(
           yield* Effect.orDie(Schema.encodeEffect(clock.deferred.exitSchema)(Exit.void as never)) as Effect.Effect<
             Exit.Exit<unknown, unknown>
